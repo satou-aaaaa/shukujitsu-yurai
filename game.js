@@ -270,15 +270,25 @@
   // その日のほかの問題と、祝日が重ならない問題を選ぶ（重なる問題は次の日へ回す）。並びの問題は一度ずつ使う
   const evOf = (id) => { const q = QBY[id]; return [q.kd === "f" ? q.key : q.kd === "h" ? "h" + q.key : "cC".includes(q.kd) ? "cal" + q.key : q.no]; }; // 振替休日はその祝日、曜日の計算は曜日の組ごとに数える
   const SIM = {};
+  // 上級（2026-12-25 から）：前の日の上級と同じ形（kd）を避ける。上級は c・C（曜日の計算）が半分を占めて、並びのままだと前の日と41%同じ形だった（2026-12-22）。
+  // 並びの次の KW 問の中から、前の日に出ていない形の問題を先に取る（取った問題は並びの中で入れ替わるだけ。1周の中の入れ替えなので、同じ問題の間は半周以上のまま）。
+  // それより前の日は足す前のまま（過去の日の問題は変えない）
+  const V3DAY = "2026-12-25", V3IDX = dayIdx(V3DAY), KW = 6;
+  function takeNext(name, lv, S, free, prevK) {
+    const n = POOL[lv].length, idx = S.ptr[lv], pos = idx % n, arr = cycle(name, lv, Math.floor(idx / n));
+    if (prevK) for (let j = 0; j < KW && pos + j < n; j++) { const x = arr[pos + j]; if (free(x) && !prevK.has(QBY[x].kd)) { if (j) { arr[pos + j] = arr[pos]; arr[pos] = x; } break; } }
+    S.ptr[lv]++; return arr[pos];
+  }
   function simDay(name, lvs, i, avoidOf) {
     const S = SIM[name] || (SIM[name] = { days: [], ptr: [0, 0, 0], wait: [[], [], []] });
     while (S.days.length <= i) {
       const d = S.days.length, used = new Set(avoidOf ? avoidOf(d).flatMap(evOf) : []), out = [];
       const free = (id) => evOf(id).every((e) => !used.has(e));
+      const prevK = name === "hard" && d >= V3IDX ? new Set((S.days[d - 1] || []).map((o) => QBY[o[1]].kd)) : null;
       for (const lv of lvs) {
-        const w = S.wait[lv], wi = w.findIndex(free);
+        const w = S.wait[lv], wi = w.findIndex((x) => free(x) && (!prevK || !prevK.has(QBY[x].kd)));
         let id = wi >= 0 ? w.splice(wi, 1)[0] : null;
-        for (let g = 0; id == null; g++) { if (g > 4 * POOL[lv].length) throw new Error("問題を選べない"); const x = nth(name, lv, S.ptr[lv]++); if (free(x)) id = x; else w.push(x); }
+        for (let g = 0; id == null; g++) { if (g > 4 * POOL[lv].length) throw new Error("問題を選べない"); const x = takeNext(name, lv, S, free, prevK); if (free(x)) id = x; else w.push(x); }
         for (const e of evOf(id)) used.add(e); out.push([lv, id]);
       }
       S.days.push(out);
@@ -290,7 +300,7 @@
   const dailyTags = (k) => dayPick(dayIdx(k)).map(([lv, id]) => `${lv}:${id}|d${k}`);
   const hardTags = (k) => hardPick(dayIdx(k)).map(([lv, id]) => `${lv}:${id}|h${k}`);
 
-  const API = { YEARS, YQ, titleOf, wrongNote, LV, AREAS, ITEMS, BY, IDS, HOL, ORD, QS, QBY, POOL, KIND, CAL, WD, TYPE, nthMon, furikae, optsOf, optHtml, optLabel, ansKey, symHtml, symLabel, ask, make, norm, okInput, inputHint, facts, seedOf, rng, shuffled, dailyTags, hardTags, dayIdx, EPOCH, dayMs, keyOf, evOf };
+  const API = { YEARS, YQ, titleOf, wrongNote, LV, AREAS, ITEMS, BY, IDS, HOL, ORD, QS, QBY, POOL, KIND, CAL, WD, TYPE, nthMon, furikae, optsOf, optHtml, optLabel, ansKey, symHtml, symLabel, ask, make, norm, okInput, inputHint, facts, seedOf, rng, shuffled, dailyTags, hardTags, dayIdx, EPOCH, dayMs, keyOf, evOf, V3DAY, V3IDX };
   if (typeof module === "object" && module.exports) module.exports = API;
   root.SHUKU = API;
 })(typeof window !== "undefined" ? window : globalThis);

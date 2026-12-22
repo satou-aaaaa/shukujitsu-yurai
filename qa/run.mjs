@@ -106,6 +106,17 @@ const idOf = (t) => t.split("|")[0].split(":")[1];
   }
   check("今日の5問・上級は、難しさごとに並びを1周するまで同じ問題を出さない（同じ問題の間は半周以上・3年分）", worst.length === 0, worst.join(","));
   check("3年のうちに、今日の5問で全部の問題が出る", G.POOL.every((p) => p.every((q) => used.has(q))), `${used.size}/${G.QS.length}`);
+  { // 上級（2026-12-25 から）：前の日の上級と同じ形（kd。c と C はAGENTS.md の通り別の形）の問題を15%以下にする（並びのままだと41%。上級の半分が曜日の計算 c・C）。過去の日は変えない。
+    // 並びの次の6問の中から、前の日に出ていない形を先に取る。同じ問題の間は半周以上のまま（上の検査）
+    const kdOf = (t) => G.QBY[idOf(t)].kd; let ov = 0, tot = 0, ovAll = 0;
+    for (let i = G.V3IDX; i < 365 * 3; i++) { const a = G.hardTags(dayOf(i - 1)).map(kdOf), b = G.hardTags(dayOf(i)).map(kdOf); tot += 3; ov += b.filter((k) => a.includes(k)).length; }
+    for (let i = 1; i < G.V3IDX; i++) { const a = G.hardTags(dayOf(i - 1)).map(kdOf), b = G.hardTags(dayOf(i)).map(kdOf); ovAll += b.filter((k) => a.includes(k)).length; }
+    check("上級：2026-12-25 から、前の日の上級と同じ形の問題が15%以下（3年分）", ov / tot <= 0.15, `${ov}/${tot}（${Math.round(ov / tot * 100)}%）。それより前は${ovAll}/${(G.V3IDX - 1) * 3}`);
+    const OLD = [[["0:a0|d2026-11-07", "0:q7|d2026-11-07", "1:N1|d2026-11-07", "1:o5|d2026-11-07", "2:c25|d2026-11-07"], ["2:C17|h2026-11-07", "2:C13|h2026-11-07", "2:c10|h2026-11-07"]], [["0:D12|d2026-12-01", "0:D13|d2026-12-01", "1:r10|d2026-12-01", "1:r2|d2026-12-01", "2:f7|d2026-12-01"], ["2:y8|h2026-12-01", "2:C12|h2026-12-01", "2:y1|h2026-12-01"]], [["0:a6|d2026-12-24", "0:D14|d2026-12-24", "1:k29|d2026-12-24", "1:k10|d2026-12-24", "2:O12|d2026-12-24"], ["2:b1|h2026-12-24", "2:C4|h2026-12-24", "2:h0|h2026-12-24"]]];
+    check("過去の日の問題が変わらない（2026-11-07・12-01・12-24 の5問と上級を控えと比べる）", JSON.stringify(["2026-11-07", "2026-12-01", "2026-12-24"].map((d) => [G.dailyTags(d), G.hardTags(d)])) === JSON.stringify(OLD));
+    let rep = 0; for (let i = G.V3IDX; i < 365 * 3; i++) { const ids = G.hardTags(dayOf(i)).map(idOf); if (new Set(ids).size !== 3) rep++; }
+    check("上級（2026-12-25 から）：1日の中で同じ問題を2回出さない", rep === 0, rep);
+  }
 }
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), game = readFileSync(path.join(root, "game.js"), "utf8");
